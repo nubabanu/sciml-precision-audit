@@ -1,0 +1,59 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sciml-precision-audit"
+version = "0.1.0"
+description = "Numerical invariant auditing, layer-group quantization attribution, and selective fp32 guards for scientific machine learning surrogates."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [
+    { name = "Zuhal Karadavut" },
+]
+keywords = [
+    "sciml",
+    "quantization",
+    "numerical-analysis",
+    "pytorch",
+    "surrogate-modeling",
+    "scientific-computing",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Scientific/Engineering :: Physics",
+]
+dependencies = [
+    "torch>=2.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4",
+    "build>=1.0",
+    "twine>=5.0",
+]
+
+[project.urls]
+Homepage = "https://zuhalsicimkaradavut.com"
+Repository = "https://github.com/zuhalsicim/sciml-precision-audit"
+Issues = "https://github.com/zuhalsicim/sciml-precision-audit/issues"
+ORCID = "https://orcid.org/0009-0008-0228-3282"
+
+[project.scripts]
+sciml-audit = "sciml_precision_audit.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
