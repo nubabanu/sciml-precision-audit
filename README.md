@@ -1,6 +1,7 @@
 # sciml-precision-audit
 
 <p>
+  <a href="https://pypi.org/project/sciml-precision-audit/"><img src="https://img.shields.io/pypi/v/sciml-precision-audit" alt="PyPI"></a>
   <a href="https://github.com/zuhalsicim/sciml-precision-audit/actions/workflows/ci.yml"><img src="https://github.com/zuhalsicim/sciml-precision-audit/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-1B6B73.svg" alt="License: MIT"></a>
   <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/Python-3.10%2B-1B6B73.svg" alt="Python 3.10+"></a>
@@ -15,6 +16,12 @@ Pointwise metrics such as global MAE can look small while a quantized physics su
 
 ```bash
 pip install sciml-precision-audit
+```
+
+To run the live Hugging Face foundation-model presets (such as ESM-2), install the optional `[hf]` extra:
+
+```bash
+pip install "sciml-precision-audit[hf]"
 ```
 
 For local development from source:
@@ -45,6 +52,12 @@ Run the built-in multi-scale `[AoA, Mach]` surrogate audit from the command line
 
 ```bash
 sciml-audit --demo
+```
+
+Run a live Hugging Face checkpoint audit on `facebook/esm2_t6_8M_UR50D` (Human Ubiquitin 76 aa and Human Insulin B-chain 30 aa, 8 curated missense mutations), comparing masked PPPL drift against mutation Kendall tau and long-range Top-L contact Jaccard across `fp32`, `int8_dynamic`, `only contact_head`, and `selective_fp32_guard`:
+
+```bash
+sciml-audit --preset esm2-8m
 ```
 
 ## API Reference
@@ -80,6 +93,10 @@ Deep-copies `model`, evaluates `eval_fn(fp32_model)`, then quantizes one submodu
 ### `selective_fp32_guard(model, keep_fp32_prefixes, mode="weight_only")`
 
 Returns a deep copy of `model` where every `nn.Linear` whose qualified name starts with any prefix in `keep_fp32_prefixes` stays in exact `fp32` while every other `nn.Linear` layer is replaced by `QuantizedLinear`.
+
+### `run_esm2_8m_preset(device="cpu", mode="dynamic")`
+
+Lazily imports `transformers`, loads `facebook/esm2_t6_8M_UR50D`, and evaluates Human Ubiquitin (76 aa) and Human Insulin B-chain (30 aa) across 8 curated missense mutations under `fp32`, full int8 quantization, isolated `esm.contact_head.regression` quantization, and `selective_fp32_guard(model, ["lm_head", "esm.contact_head"], mode=mode)`. Returns an `Esm2PresetResult` suitable for programmatic inspection or formatting with `format_esm2_preset_report`.
 
 ## Building and Publishing to PyPI
 

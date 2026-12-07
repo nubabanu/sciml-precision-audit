@@ -13,19 +13,29 @@ from .invariants import (
     ranking_fidelity_audit,
     sweep_monotonicity_audit,
 )
+from .presets import (
+    Esm2PresetResult,
+    Esm2RegimeMetrics,
+    format_esm2_preset_report,
+    run_esm2_8m_preset,
+)
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "__version__",
+    "Esm2PresetResult",
+    "Esm2RegimeMetrics",
     "LayerGroupAuditEntry",
     "QuantizedLinear",
     "RankingFidelityReport",
     "SweepMonotonicityReport",
     "VALID_QUANTIZATION_MODES",
+    "format_esm2_preset_report",
     "layer_group_quantization_audit",
     "quantize_linear_module",
     "ranking_fidelity_audit",
+    "run_esm2_8m_preset",
     "selective_fp32_guard",
     "sweep_monotonicity_audit",
 ]

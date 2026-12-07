@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sciml-precision-audit"
-version = "0.1.0"
+version = "0.2.0"
 description = "Numerical invariant auditing, layer-group quantization attribution, and selective fp32 guards for scientific machine learning surrogates."
 readme = "README.md"
 license = "MIT"
@@ -36,6 +36,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+hf = [
+    "transformers>=4.40",
+]
 dev = [
     "pytest>=7.4",
     "build>=1.0",

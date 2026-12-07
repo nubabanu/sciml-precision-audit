@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
+import sys
 from typing import List, Sequence, Tuple
 
 import torch
@@ -16,6 +17,11 @@ from .invariants import (
     SweepMonotonicityReport,
     ranking_fidelity_audit,
     sweep_monotonicity_audit,
+)
+from .presets import (
+    AVAILABLE_PRESETS,
+    format_esm2_preset_report,
+    run_esm2_8m_preset,
 )
 
 
@@ -310,10 +316,21 @@ def build_parser() -> argparse.ArgumentParser:
         help="Run the built-in multi-scale [AoA, Mach] surrogate precision audit.",
     )
     parser.add_argument(
+        "--preset",
+        choices=AVAILABLE_PRESETS,
+        default=None,
+        help="Run a live Hugging Face foundation-model precision audit preset (requires [hf] extra).",
+    )
+    parser.add_argument(
         "--mode",
         choices=VALID_QUANTIZATION_MODES,
         default="dynamic",
-        help="Linear quantization mode used during --demo (default: dynamic).",
+        help="Linear quantization mode used during --demo or --preset (default: dynamic).",
+    )
+    parser.add_argument(
+        "--device",
+        default="cpu",
+        help="PyTorch device used during --preset runs (default: cpu).",
     )
     return parser
 
@@ -322,12 +339,32 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Entry point for the sciml-audit console script."""
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.preset == "esm2-8m":
+        try:
+            preset_result = run_esm2_8m_preset(device=args.device, mode=args.mode)
+        except ImportError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(format_esm2_preset_report(preset_result))
+        return 0
     if args.demo:
         result = run_demo(mode=args.mode)
         print(format_demo_report(result))
         return 0
     parser.print_help()
     return 0
+
+
+__all__ = [
+    "DemoAuditResult",
+    "MultiScaleAeroSurrogate",
+    "build_demo_inputs",
+    "build_parser",
+    "format_demo_report",
+    "main",
+    "run_demo",
+    "run_esm2_8m_preset",
+]
 
 
 if __name__ == "__main__":
