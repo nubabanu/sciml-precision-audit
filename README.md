@@ -3,6 +3,8 @@
 <p>
   <a href="https://pypi.org/project/sciml-precision-audit/"><img src="https://img.shields.io/pypi/v/sciml-precision-audit" alt="PyPI"></a>
   <a href="https://github.com/zuhalsicim/sciml-precision-audit/actions/workflows/ci.yml"><img src="https://github.com/zuhalsicim/sciml-precision-audit/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://doi.org/10.5281/zenodo.24952426"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.24952426.svg" alt="DOI"></a>
+  <a href="https://doi.org/10.5281/zenodo.24952062"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.24952062.svg" alt="Preprint DOI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-1B6B73.svg" alt="License: MIT"></a>
   <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/Python-3.10%2B-1B6B73.svg" alt="Python 3.10+"></a>
   <a href="https://zuhalsicimkaradavut.com"><img src="https://img.shields.io/badge/Author-zuhalsicimkaradavut.com-2C3E50.svg" alt="Author"></a>
@@ -116,6 +118,9 @@ twine upload dist/*
 ## Citation
 
 Metadata is provided in [CITATION.cff](CITATION.cff) (ORCID: `0009-0008-0228-3282`).
+
+- Software archive (`v0.2.0`): [10.5281/zenodo.24952426](https://doi.org/10.5281/zenodo.24952426)
+- Companion 5-domain preprint: [10.5281/zenodo.24952062](https://doi.org/10.5281/zenodo.24952062)
 
 ## License
 

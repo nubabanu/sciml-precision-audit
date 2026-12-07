@@ -4,6 +4,7 @@ type: software
 title: "sciml-precision-audit"
 version: "0.2.0"
 date-released: "2026-12-07"
+doi: "10.5281/zenodo.24952426"
 license: MIT
 url: "https://zuhalsicimkaradavut.com"
 repository-code: "https://github.com/zuhalsicim/sciml-precision-audit"
