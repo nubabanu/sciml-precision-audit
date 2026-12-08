@@ -14,11 +14,17 @@ from typing import Any, Iterable, List, Sequence
 
 def _to_float_list(values: Any, name: str) -> List[float]:
     """Convert a 1D sequence, NumPy array, or PyTorch tensor to a list of floats."""
-    if hasattr(values, "detach"):
-        values = values.detach().cpu().reshape(-1).tolist()
-    elif hasattr(values, "tolist"):
-        converted = values.tolist()
-        if isinstance(converted, list) and converted and isinstance(converted[0], list):
+    if hasattr(values, "detach") or hasattr(values, "tolist"):
+        array_like = values.detach() if hasattr(values, "detach") else values
+        ndim = getattr(array_like, "ndim", None)
+        if ndim is None and hasattr(array_like, "shape"):
+            ndim = len(array_like.shape)
+        if ndim is not None and ndim != 1:
+            raise ValueError(f"{name} must be a 1D sequence.")
+        if hasattr(array_like, "cpu"):
+            array_like = array_like.cpu()
+        converted = array_like.tolist()
+        if not isinstance(converted, list) or any(isinstance(item, list) for item in converted):
             raise ValueError(f"{name} must be a 1D sequence.")
         values = converted
     elif isinstance(values, (str, bytes)):

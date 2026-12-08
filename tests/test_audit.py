@@ -108,6 +108,75 @@ def test_sweep_monotonicity_validation_errors() -> None:
         sweep_monotonicity_audit([0.0, 1.0], [0.0, 1.0], [0.0, 1.0, 2.0])
 
 
+def test_non_1d_tensors_and_arrays_raise_value_error() -> None:
+    class FakeTensor:
+        def __init__(self, data: object, ndim: int | None = None, shape: tuple[int, ...] | None = None) -> None:
+            self._data = data
+            if ndim is not None:
+                self.ndim = ndim
+            if shape is not None:
+                self.shape = shape
+
+        def detach(self) -> FakeTensor:
+            return self
+
+        def cpu(self) -> FakeTensor:
+            return self
+
+        def tolist(self) -> object:
+            return self._data
+
+    class FakeArray:
+        def __init__(self, data: object, ndim: int | None = None) -> None:
+            self._data = data
+            if ndim is not None:
+                self.ndim = ndim
+
+        def tolist(self) -> object:
+            return self._data
+
+    # Real PyTorch non-1D tensors (0D scalar, 2D matrix, 2D column, empty 2D, 3D tensor).
+    non_1d_tensors = [
+        torch.tensor(1.0),
+        torch.tensor([[0.1, 0.2], [0.3, 0.4]]),
+        torch.tensor([[0.1], [0.2]]),
+        torch.empty((0, 2)),
+        torch.zeros((1, 2, 2)),
+    ]
+    for bad in non_1d_tensors:
+        with pytest.raises(ValueError, match="ref_scores must be a 1D sequence."):
+            ranking_fidelity_audit(bad, [0.1, 0.2, 0.3, 0.4])
+        with pytest.raises(ValueError, match="y_cand must be a 1D sequence."):
+            sweep_monotonicity_audit([0.0, 1.0, 2.0, 3.0], [0.0, 1.0, 2.0, 3.0], bad)
+
+    # Fake tensor-like objects with and without ndim/shape metadata.
+    for bad_fake in (
+        FakeTensor(1.0, ndim=0),
+        FakeTensor(1.0),
+        FakeTensor([[0.1, 0.2], [0.3, 0.4]], shape=(2, 2)),
+        FakeTensor([[0.1, 0.2], [0.3, 0.4]]),
+        FakeTensor([], ndim=2),
+    ):
+        with pytest.raises(ValueError, match="cand_scores must be a 1D sequence."):
+            ranking_fidelity_audit([0.1, 0.2, 0.3, 0.4], bad_fake)
+
+    # Fake array-like objects (NumPy-compatible interface) for 0D and 2D arrays.
+    for bad_array in (
+        FakeArray(1.0, ndim=0),
+        FakeArray(1.0),
+        FakeArray([[0.1, 0.2], [0.3, 0.4]], ndim=2),
+        FakeArray([], ndim=2),
+    ):
+        with pytest.raises(ValueError, match="ref_scores must be a 1D sequence."):
+            ranking_fidelity_audit(bad_array, [0.1, 0.2, 0.3, 0.4])
+
+    # 1D fake tensor and 1D fake array remain valid.
+    ok_tensor = FakeTensor([0.1, 0.2, 0.3], ndim=1)
+    ok_array = FakeArray([0.1, 0.2, 0.3], ndim=1)
+    report = ranking_fidelity_audit(ok_tensor, ok_array)
+    assert report.kendall_tau_b == pytest.approx(1.0)
+
+
 def test_ranking_fidelity_exact_kendall_inversions_and_top1_flip() -> None:
     # Reference best (lowest) is index 0; candidate swaps index 0 and index 1
     # and also swaps index 2 and index 3 -> 2 discordant pairs out of 6 total pairs.
