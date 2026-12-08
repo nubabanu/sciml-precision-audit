@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import math
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 import torch
@@ -426,7 +426,9 @@ def test_contact_top_l_jaccard_and_esm2_report_formatting() -> None:
             Esm2RegimeMetrics("fp32", 0, 39, 14.5, 0.0, perfect_rank, 1.0, {"Human_Ubiquitin": 1.0}),
             Esm2RegimeMetrics("int8_dynamic", 39, 39, 14.4, 0.008, drifted_rank, 0.46, {"Human_Ubiquitin": 0.22}),
             Esm2RegimeMetrics("only contact_head", 1, 39, 14.5, 0.0, perfect_rank, 0.50, {"Human_Ubiquitin": 0.18}),
-            Esm2RegimeMetrics("selective_fp32_guard", 36, 39, 14.3, 0.017, drifted_rank, 0.89, {"Human_Ubiquitin": 0.85}),
+            Esm2RegimeMetrics(
+                "selective_fp32_guard", 36, 39, 14.3, 0.017, drifted_rank, 0.89, {"Human_Ubiquitin": 0.85}
+            ),
         ],
     )
     report_text = format_esm2_preset_report(dummy)
@@ -556,7 +558,9 @@ def test_format_esm2_preset_report_directions_regime_lookup_pluralization_and_n_
             Esm2RegimeMetrics("fp32", 0, 39, 14.5, 0.0, perfect_rank, 0.80, {"Human_Ubiquitin": 0.80}),
             Esm2RegimeMetrics("int8_dynamic", 39, 39, 14.4, 0.01, drifted_rank, 0.50, {"Human_Ubiquitin": 0.50}),
             Esm2RegimeMetrics("only contact_head", 1, 39, 14.5, 0.0, perfect_rank, 0.90, {"Human_Ubiquitin": 0.90}),
-            Esm2RegimeMetrics("selective_fp32_guard", 36, 39, 14.3, 0.01, drifted_rank, 0.50, {"Human_Ubiquitin": 0.50}),
+            Esm2RegimeMetrics(
+                "selective_fp32_guard", 36, 39, 14.3, 0.01, drifted_rank, 0.50, {"Human_Ubiquitin": 0.50}
+            ),
         ],
     )
     report_rises = format_esm2_preset_report(rises_and_unchanged)
@@ -576,7 +580,9 @@ def test_format_esm2_preset_report_directions_regime_lookup_pluralization_and_n_
         elapsed_seconds=1.0,
         regimes=[
             Esm2RegimeMetrics("only contact_head", 1, 39, 14.5, 0.0, perfect_rank, 0.50, {"Human_Ubiquitin": 0.42}),
-            Esm2RegimeMetrics("selective_fp32_guard", 36, 39, 14.3, 0.01, drifted_rank, 0.80, {"Human_Ubiquitin": 0.75}),
+            Esm2RegimeMetrics(
+                "selective_fp32_guard", 36, 39, 14.3, 0.01, drifted_rank, 0.80, {"Human_Ubiquitin": 0.75}
+            ),
         ],
     )
     report_missing = format_esm2_preset_report(missing_baselines)

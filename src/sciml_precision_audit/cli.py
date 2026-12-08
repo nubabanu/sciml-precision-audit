@@ -3,16 +3,16 @@
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass
 import math
 import sys
+from dataclasses import dataclass
 from typing import List, Sequence, Tuple
 
 import torch
 import torch.nn as nn
 
 from .attribution import LayerGroupAuditEntry, layer_group_quantization_audit
-from .guard import QuantizedLinear, VALID_QUANTIZATION_MODES, selective_fp32_guard
+from .guard import VALID_QUANTIZATION_MODES, QuantizedLinear, selective_fp32_guard
 from .invariants import (
     RankingFidelityReport,
     SweepMonotonicityReport,
@@ -24,6 +24,11 @@ from .presets import (
     format_esm2_preset_report,
     run_esm2_8m_preset,
 )
+
+# Fourth geometry channel. The first three weights are 0.45, 0.25, and 0.15.
+GEOMETRY_CHANNEL_4_WEIGHT = 0.10
+# Scale on each residual trunk block.
+TRUNK_RESIDUAL_SCALE = 0.10
 
 
 class MultiScaleAeroSurrogate(nn.Module):
@@ -92,7 +97,7 @@ class MultiScaleAeroSurrogate(nn.Module):
             w_geom[:, 0] = 0.45
             w_geom[:, 1] = 0.25
             w_geom[:, 2] = 0.15
-            w_geom[:, 3] = 0.10
+            w_geom[:, 3] = GEOMETRY_CHANNEL_4_WEIGHT
             w_geom += 0.03 * torch.randn((hidden_dim, 4), generator=gen)
             self.x_encoder[0].weight.copy_(w_geom)
             self.x_encoder[0].bias.zero_()
@@ -111,9 +116,8 @@ class MultiScaleAeroSurrogate(nn.Module):
 
     def forward(self, cond: torch.Tensor, geom: torch.Tensor) -> torch.Tensor:
         h = self.c_embedder(cond) + 0.25 * self.x_encoder(geom)
-        h = h + 0.10 * self.trunk_block_1(h)
-        h = h + 0.10 * self.trunk_block_2(h)
-        h = h + 0.10 * self.trunk_block_3(h)
+        for block in (self.trunk_block_1, self.trunk_block_2, self.trunk_block_3):
+            h = h + TRUNK_RESIDUAL_SCALE * block(h)
         return self.head(h).squeeze(-1)
 
 
@@ -300,10 +304,7 @@ def format_demo_report(result: DemoAuditResult) -> str:
     if math.isclose(guarded_drift, full_drift, rel_tol=0.0, abs_tol=1e-12):
         drift_clause = f"left mean abs drift unchanged at {guarded_drift:.6f}"
     elif guarded_drift < full_drift:
-        reduction_factor = (
-            float("inf") if guarded_drift == 0.0 else full_drift / guarded_drift
-        )
-        drift_clause = f"reduced mean abs drift by {reduction_factor:.2f}x"
+        drift_clause = f"reduced mean abs drift by {result.drift_reduction_factor:.2f}x"
     elif full_drift == 0.0:
         drift_clause = f"increased mean abs drift from {full_drift:.6f} to {guarded_drift:.6f}"
     else:
@@ -315,7 +316,8 @@ def format_demo_report(result: DemoAuditResult) -> str:
     lines.append(
         f"Summary: isolating {repr(top_group)} in fp32 kept "
         f"{result.quantized_linear_layers}/{result.total_linear_layers} {layer_noun} "
-        f"quantized and {drift_clause}."
+        f"quantized and {drift_clause}. "
+        f"fp32 linear layers: {result.fp32_linear_layers}."
     )
     return "\n".join(lines)
 

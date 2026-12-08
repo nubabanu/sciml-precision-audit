@@ -10,6 +10,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 VALID_QUANTIZATION_MODES = ("weight_only", "dynamic")
+INT8_BOUND = 127
 
 
 def validate_quantization_mode(mode: str) -> str:
@@ -61,13 +62,13 @@ class QuantizedLinear(nn.Module):
             row_max = w_fp32.abs().amax(dim=1, keepdim=True)
             weight_scale = torch.where(
                 row_max > 0.0,
-                row_max / 127.0,
+                row_max / INT8_BOUND,
                 torch.ones_like(row_max),
             )
             weight_int8 = torch.clamp(
                 torch.round(w_fp32 / weight_scale),
-                -127.0,
-                127.0,
+                -INT8_BOUND,
+                INT8_BOUND,
             ).to(dtype=torch.int8)
             bias = (
                 linear.bias.detach().to(dtype=torch.float32).clone()
@@ -91,8 +92,8 @@ class QuantizedLinear(nn.Module):
             x_fp32 = x_in.to(dtype=torch.float32)
             act_max = x_fp32.abs().amax()
             if float(act_max.item()) > 0.0:
-                act_scale = act_max / 127.0
-                x_q = torch.clamp(torch.round(x_fp32 / act_scale), -127.0, 127.0) * act_scale
+                act_scale = act_max / INT8_BOUND
+                x_q = torch.clamp(torch.round(x_fp32 / act_scale), -INT8_BOUND, INT8_BOUND) * act_scale
             else:
                 x_q = x_fp32
             x_in = x_q.to(dtype=x.dtype)

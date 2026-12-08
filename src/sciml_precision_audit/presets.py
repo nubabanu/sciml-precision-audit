@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import copy
-from dataclasses import dataclass
 import math
 import time
+from dataclasses import dataclass
 from typing import Any, Dict, List, Mapping, Sequence, Tuple
 
 import torch
@@ -248,8 +248,8 @@ def run_esm2_8m_preset(
 ) -> Esm2PresetResult:
     """Run the live ESM-2 8M Hugging Face precision audit on two canonical human proteins.
 
-    Evaluates Human Ubiquitin (76 aa) and Human Insulin B-chain (30 aa) across 8
-    curated missense mutations under four regimes:
+    Evaluates the sequences in ESM2_CANONICAL_PANEL across their curated missense
+    mutations under four regimes:
     - ``fp32`` baseline
     - ``int8_dynamic`` (or ``int8_weight_only`` when ``mode="weight_only"``)
     - ``only contact_head`` (only ``esm.contact_head.regression`` quantized)
@@ -372,9 +372,13 @@ def format_esm2_preset_report(result: Esm2PresetResult) -> str:
     """Format an Esm2PresetResult into an aligned plain-text audit table."""
     lines: List[str] = []
     lines.append(f"sciml-precision-audit preset: esm2-8m ({result.model_id})")
+    ubiquitin, insulin = ESM2_CANONICAL_PANEL
     lines.append(
-        f"Panel: Human Ubiquitin (76 aa) + Human Insulin B-chain (30 aa), "
-        f"{result.n_mutations} curated missense mutations"
+        "Panel: "
+        f"Human Ubiquitin ({len(ubiquitin.sequence)} aa, {ubiquitin.uniprot_acc} {ubiquitin.uniprot_range}) + "
+        f"Human Insulin B-chain ({len(insulin.sequence)} aa, "
+        f"{insulin.uniprot_acc} {insulin.uniprot_range}), "
+        f"{result.n_residues} residues, {result.n_mutations} curated missense mutations"
     )
     lines.append(
         f"Device: {result.device} | Quantization mode: {result.mode} | "

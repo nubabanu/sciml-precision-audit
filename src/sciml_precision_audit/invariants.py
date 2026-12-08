@@ -7,8 +7,8 @@ NumPy arrays, and PyTorch tensors.
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
 import math
+from dataclasses import asdict, dataclass
 from typing import Any, Iterable, List, Sequence
 
 
@@ -233,7 +233,6 @@ def ranking_fidelity_audit(
     discordant = 0
     ties_ref_only = 0
     ties_cand_only = 0
-    ties_both = 0
 
     for i in range(n):
         ri = ref[i]
@@ -242,8 +241,8 @@ def ranking_fidelity_audit(
             dr = ri - ref[j]
             dc = ci - cand[j]
             if dr == 0.0 and dc == 0.0:
-                ties_both += 1
-            elif dr == 0.0:
+                continue  # tied in both rankings; Kendall tau-b leaves the pair out
+            if dr == 0.0:
                 ties_ref_only += 1
             elif dc == 0.0:
                 ties_cand_only += 1
