@@ -5,7 +5,7 @@ title: "sciml-precision-audit"
 version: "0.2.0"
 date-released: "2026-12-07"
 doi: "10.5281/zenodo.24952426"
-license: MIT
+license: Apache-2.0
 url: "https://zuhalsicimkaradavut.com"
 repository-code: "https://github.com/zuhalsicim/sciml-precision-audit"
 abstract: "Numerical invariant auditing, layer-group quantization attribution, and selective fp32 guards for PyTorch scientific machine learning surrogates."
