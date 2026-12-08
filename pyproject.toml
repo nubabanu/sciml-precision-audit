@@ -7,7 +7,7 @@ name = "sciml-precision-audit"
 version = "0.2.0"
 description = "Numerical invariant auditing, layer-group quantization attribution, and selective fp32 guards for scientific machine learning surrogates."
 readme = "README.md"
-license = "MIT"
+license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [
