@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
+import math
 import sys
 from typing import List, Sequence, Tuple
 
@@ -293,10 +294,28 @@ def format_demo_report(result: DemoAuditResult) -> str:
         f"{str(result.guarded_ranking.top1_preserved):>16}"
     )
     lines.append("")
+    full_drift = result.full_quant_sweep.mean_abs_drift
+    guarded_drift = result.guarded_sweep.mean_abs_drift
+    layer_noun = "linear layer" if result.quantized_linear_layers == 1 else "linear layers"
+    if math.isclose(guarded_drift, full_drift, rel_tol=0.0, abs_tol=1e-12):
+        drift_clause = f"left mean abs drift unchanged at {guarded_drift:.6f}"
+    elif guarded_drift < full_drift:
+        reduction_factor = (
+            float("inf") if guarded_drift == 0.0 else full_drift / guarded_drift
+        )
+        drift_clause = f"reduced mean abs drift by {reduction_factor:.2f}x"
+    elif full_drift == 0.0:
+        drift_clause = f"increased mean abs drift from {full_drift:.6f} to {guarded_drift:.6f}"
+    else:
+        increase_factor = guarded_drift / full_drift
+        drift_clause = (
+            f"increased mean abs drift by {increase_factor:.2f}x "
+            f"(from {full_drift:.6f} to {guarded_drift:.6f})"
+        )
     lines.append(
         f"Summary: isolating {repr(top_group)} in fp32 kept "
-        f"{result.quantized_linear_layers}/{result.total_linear_layers} linear layers "
-        f"quantized and reduced mean abs drift by {result.drift_reduction_factor:.2f}x."
+        f"{result.quantized_linear_layers}/{result.total_linear_layers} {layer_noun} "
+        f"quantized and {drift_clause}."
     )
     return "\n".join(lines)
 

@@ -356,6 +356,18 @@ def run_esm2_8m_preset(
     )
 
 
+def _linear_layer_noun(count: int) -> str:
+    return "linear layer" if count == 1 else "linear layers"
+
+
+def _find_full_int8_regime(result: Esm2PresetResult) -> Esm2RegimeMetrics | None:
+    expected_label = f"int8_{result.mode}"
+    exact = next((r for r in result.regimes if r.regime == expected_label), None)
+    if exact is not None:
+        return exact
+    return next((r for r in result.regimes if r.regime.startswith("int8_")), None)
+
+
 def format_esm2_preset_report(result: Esm2PresetResult) -> str:
     """Format an Esm2PresetResult into an aligned plain-text audit table."""
     lines: List[str] = []
@@ -388,11 +400,12 @@ def format_esm2_preset_report(result: Esm2PresetResult) -> str:
             f"{inv_str:>6} {ubi_jacc:>12.4f} {item.contact_top_l_jaccard_mean:>16.4f}"
         )
 
+    fp32_ref = next((r for r in result.regimes if r.regime == "fp32"), None)
     contact_only = next(
         (r for r in result.regimes if r.regime == "only contact_head"),
         None,
     )
-    all_int8 = result.regimes[1] if len(result.regimes) > 1 else None
+    all_int8 = _find_full_int8_regime(result)
     guarded = next(
         (r for r in result.regimes if r.regime == "selective_fp32_guard"),
         None,
@@ -403,12 +416,27 @@ def format_esm2_preset_report(result: Esm2PresetResult) -> str:
             "Human_Ubiquitin",
             contact_only.contact_top_l_jaccard_mean,
         )
+        contact_layer_noun = _linear_layer_noun(contact_only.quantized_linear_layers)
+        if fp32_ref is None:
+            contact_jacc_clause = f"is {ubi_only:.4f}"
+        else:
+            ubi_fp32 = fp32_ref.contact_top_l_jaccard_by_protein.get(
+                "Human_Ubiquitin",
+                fp32_ref.contact_top_l_jaccard_mean,
+            )
+            if math.isclose(ubi_only, ubi_fp32, rel_tol=0.0, abs_tol=1e-12):
+                contact_jacc_clause = f"stays at {ubi_only:.4f}"
+            elif ubi_only < ubi_fp32:
+                contact_jacc_clause = f"drops from {ubi_fp32:.4f} to {ubi_only:.4f}"
+            else:
+                contact_jacc_clause = f"rises from {ubi_fp32:.4f} to {ubi_only:.4f}"
         lines.append(
             f"Contact head isolation: quantizing only esm.contact_head.regression "
-            f"({contact_only.quantized_linear_layers}/{contact_only.total_linear_layers} linear layer) "
+            f"({contact_only.quantized_linear_layers}/{contact_only.total_linear_layers} "
+            f"{contact_layer_noun}) "
             f"leaves PPPL drift at {contact_only.pppl_rel_drift:.2%} and mutation tau-b at "
             f"{contact_only.mutation_ranking.kendall_tau_b:.4f}, while Ubiquitin long-range "
-            f"Top-L contact Jaccard drops to {ubi_only:.4f}."
+            f"Top-L contact Jaccard {contact_jacc_clause}."
         )
     if all_int8 is not None and guarded is not None:
         ubi_all = all_int8.contact_top_l_jaccard_by_protein.get(
@@ -419,11 +447,26 @@ def format_esm2_preset_report(result: Esm2PresetResult) -> str:
             "Human_Ubiquitin",
             guarded.contact_top_l_jaccard_mean,
         )
+        guarded_layer_noun = _linear_layer_noun(guarded.quantized_linear_layers)
+        if math.isclose(ubi_guard, ubi_all, rel_tol=0.0, abs_tol=1e-12):
+            guard_jacc_clause = (
+                f"leaves Ubiquitin long-range Top-L contact Jaccard unchanged at {ubi_guard:.4f}"
+            )
+        elif ubi_guard > ubi_all:
+            guard_jacc_clause = (
+                f"raises Ubiquitin long-range Top-L contact Jaccard from "
+                f"{ubi_all:.4f} to {ubi_guard:.4f}"
+            )
+        else:
+            guard_jacc_clause = (
+                f"lowers Ubiquitin long-range Top-L contact Jaccard from "
+                f"{ubi_all:.4f} to {ubi_guard:.4f}"
+            )
         lines.append(
             f"Selective fp32 guard: keeping ['lm_head', 'esm.contact_head'] in fp32 keeps "
-            f"{guarded.quantized_linear_layers}/{guarded.total_linear_layers} linear layers "
-            f"quantized and raises Ubiquitin long-range Top-L contact Jaccard from "
-            f"{ubi_all:.4f} to {ubi_guard:.4f} (2-protein mean: "
+            f"{guarded.quantized_linear_layers}/{guarded.total_linear_layers} "
+            f"{guarded_layer_noun} quantized and {guard_jacc_clause} "
+            f"({result.n_proteins}-protein mean: "
             f"{all_int8.contact_top_l_jaccard_mean:.4f} -> "
             f"{guarded.contact_top_l_jaccard_mean:.4f})."
         )

@@ -24,7 +24,16 @@ from sciml_precision_audit import (
     selective_fp32_guard,
     sweep_monotonicity_audit,
 )
-from sciml_precision_audit.cli import MultiScaleAeroSurrogate, build_demo_inputs, build_parser, main
+from sciml_precision_audit.attribution import LayerGroupAuditEntry
+from sciml_precision_audit.cli import (
+    DemoAuditResult,
+    MultiScaleAeroSurrogate,
+    build_demo_inputs,
+    build_parser,
+    format_demo_report,
+    main,
+)
+from sciml_precision_audit.invariants import SweepMonotonicityReport
 from sciml_precision_audit.presets import (
     ESM2_8M_MODEL_ID,
     ESM2_CANONICAL_PANEL,
@@ -356,3 +365,152 @@ def test_contact_top_l_jaccard_and_esm2_report_formatting() -> None:
     assert "only contact_head" in report_text
     assert "selective_fp32_guard" in report_text
     assert "Contact head isolation:" in report_text
+    assert "1/39 linear layer)" in report_text
+    assert "drops from 1.0000 to 0.1800" in report_text
+    assert "raises Ubiquitin long-range Top-L contact Jaccard from 0.2200 to 0.8500" in report_text
+    assert "(2-protein mean: 0.4600 -> 0.8900)" in report_text
+
+
+def _make_demo_result(
+    full_drift: float,
+    guarded_drift: float,
+    quantized_layers: int = 8,
+    total_layers: int = 10,
+) -> DemoAuditResult:
+    def _sweep(drift: float) -> SweepMonotonicityReport:
+        return SweepMonotonicityReport(
+            n_steps=4,
+            violations=0,
+            violation_rate=0.0,
+            zero_step_plateaus=0,
+            derivative_rel_mae=0.0,
+            max_abs_drift=drift,
+            mean_abs_drift=drift,
+        )
+
+    ranking = ranking_fidelity_audit([1.0, 2.0, 3.0], [1.0, 2.0, 3.0])
+    factor = (
+        float("inf")
+        if guarded_drift == 0.0 and full_drift > 0.0
+        else (1.0 if guarded_drift == 0.0 else full_drift / guarded_drift)
+    )
+    return DemoAuditResult(
+        mode="dynamic",
+        full_quant_sweep=_sweep(full_drift),
+        guarded_sweep=_sweep(guarded_drift),
+        full_quant_ranking=ranking,
+        guarded_ranking=ranking,
+        attribution=[
+            LayerGroupAuditEntry(
+                group="c_embedder",
+                n_linear_layers=2,
+                drift=full_drift,
+                max_abs_drift=full_drift,
+                rel_drift=0.0,
+                layer_names=("c_embedder.0", "c_embedder.2"),
+                mode="dynamic",
+            )
+        ],
+        drift_reduction_factor=factor,
+        total_linear_layers=total_layers,
+        quantized_linear_layers=quantized_layers,
+        fp32_linear_layers=total_layers - quantized_layers,
+    )
+
+
+def test_format_demo_report_compares_drift_direction_and_pluralizes_layers() -> None:
+    reduced = format_demo_report(_make_demo_result(full_drift=0.10, guarded_drift=0.02))
+    assert "kept 8/10 linear layers quantized and reduced mean abs drift by 5.00x." in reduced
+
+    reduced_to_zero = format_demo_report(_make_demo_result(full_drift=0.10, guarded_drift=0.0))
+    assert "reduced mean abs drift by infx." in reduced_to_zero
+
+    unchanged = format_demo_report(
+        _make_demo_result(full_drift=0.05, guarded_drift=0.05, quantized_layers=1)
+    )
+    assert "kept 1/10 linear layer quantized and left mean abs drift unchanged at 0.050000." in unchanged
+    assert "reduced mean abs drift" not in unchanged
+
+    both_zero = format_demo_report(_make_demo_result(full_drift=0.0, guarded_drift=0.0))
+    assert "left mean abs drift unchanged at 0.000000." in both_zero
+    assert "reduced mean abs drift" not in both_zero
+
+    increased = format_demo_report(_make_demo_result(full_drift=0.02, guarded_drift=0.10))
+    assert "increased mean abs drift by 5.00x (from 0.020000 to 0.100000)." in increased
+    assert "reduced mean abs drift" not in increased
+
+    increased_from_zero = format_demo_report(_make_demo_result(full_drift=0.0, guarded_drift=0.05))
+    assert "increased mean abs drift from 0.000000 to 0.050000." in increased_from_zero
+    assert "reduced mean abs drift" not in increased_from_zero
+
+
+def test_format_esm2_preset_report_directions_regime_lookup_pluralization_and_n_proteins() -> None:
+    perfect_rank = ranking_fidelity_audit([1.0, 2.0, 3.0, 4.0], [1.0, 2.0, 3.0, 4.0])
+    drifted_rank = ranking_fidelity_audit([1.0, 2.0, 3.0, 4.0], [1.0, 3.0, 2.0, 4.0])
+
+    # Unchanged contact_only vs fp32, lowered guard vs reordered int8_weight_only,
+    # plural contact-head layers, singular guarded layer, and n_proteins=5.
+    reordered = Esm2PresetResult(
+        model_id=ESM2_8M_MODEL_ID,
+        device="cpu",
+        mode="weight_only",
+        n_proteins=5,
+        n_residues=300,
+        n_mutations=20,
+        elapsed_seconds=2.5,
+        regimes=[
+            Esm2RegimeMetrics("only contact_head", 2, 39, 14.5, 0.0, perfect_rank, 1.0, {"Human_Ubiquitin": 1.0}),
+            Esm2RegimeMetrics("selective_fp32_guard", 1, 39, 14.4, 0.01, drifted_rank, 0.40, {"Human_Ubiquitin": 0.30}),
+            Esm2RegimeMetrics("fp32", 0, 39, 14.5, 0.0, perfect_rank, 1.0, {"Human_Ubiquitin": 1.0}),
+            Esm2RegimeMetrics("int8_weight_only", 39, 39, 14.4, 0.008, drifted_rank, 0.65, {"Human_Ubiquitin": 0.60}),
+        ],
+    )
+    report_reordered = format_esm2_preset_report(reordered)
+    assert "(2/39 linear layers)" in report_reordered
+    assert "Top-L contact Jaccard stays at 1.0000." in report_reordered
+    assert "drops" not in report_reordered
+    assert "keeps 1/39 linear layer quantized" in report_reordered
+    assert "lowers Ubiquitin long-range Top-L contact Jaccard from 0.6000 to 0.3000" in report_reordered
+    assert "raises" not in report_reordered
+    assert "(5-protein mean: 0.6500 -> 0.4000)" in report_reordered
+
+    # Contact_only rises above fp32 baseline, guarded leaves Jaccard unchanged, n_proteins=1.
+    rises_and_unchanged = Esm2PresetResult(
+        model_id=ESM2_8M_MODEL_ID,
+        device="cpu",
+        mode="dynamic",
+        n_proteins=1,
+        n_residues=76,
+        n_mutations=4,
+        elapsed_seconds=0.8,
+        regimes=[
+            Esm2RegimeMetrics("fp32", 0, 39, 14.5, 0.0, perfect_rank, 0.80, {"Human_Ubiquitin": 0.80}),
+            Esm2RegimeMetrics("int8_dynamic", 39, 39, 14.4, 0.01, drifted_rank, 0.50, {"Human_Ubiquitin": 0.50}),
+            Esm2RegimeMetrics("only contact_head", 1, 39, 14.5, 0.0, perfect_rank, 0.90, {"Human_Ubiquitin": 0.90}),
+            Esm2RegimeMetrics("selective_fp32_guard", 36, 39, 14.3, 0.01, drifted_rank, 0.50, {"Human_Ubiquitin": 0.50}),
+        ],
+    )
+    report_rises = format_esm2_preset_report(rises_and_unchanged)
+    assert "(1/39 linear layer)" in report_rises
+    assert "Top-L contact Jaccard rises from 0.8000 to 0.9000." in report_rises
+    assert "leaves Ubiquitin long-range Top-L contact Jaccard unchanged at 0.5000" in report_rises
+    assert "(1-protein mean: 0.5000 -> 0.5000)" in report_rises
+
+    # Missing fp32 and missing int8_* regime must not treat regimes[1] as the int8 baseline.
+    missing_baselines = Esm2PresetResult(
+        model_id=ESM2_8M_MODEL_ID,
+        device="cpu",
+        mode="dynamic",
+        n_proteins=3,
+        n_residues=150,
+        n_mutations=10,
+        elapsed_seconds=1.0,
+        regimes=[
+            Esm2RegimeMetrics("only contact_head", 1, 39, 14.5, 0.0, perfect_rank, 0.50, {"Human_Ubiquitin": 0.42}),
+            Esm2RegimeMetrics("selective_fp32_guard", 36, 39, 14.3, 0.01, drifted_rank, 0.80, {"Human_Ubiquitin": 0.75}),
+        ],
+    )
+    report_missing = format_esm2_preset_report(missing_baselines)
+    assert "Top-L contact Jaccard is 0.4200." in report_missing
+    assert "drops" not in report_missing
+    assert "Selective fp32 guard:" not in report_missing
