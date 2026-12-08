@@ -37,6 +37,7 @@ from sciml_precision_audit.invariants import SweepMonotonicityReport
 from sciml_precision_audit.presets import (
     ESM2_8M_MODEL_ID,
     ESM2_CANONICAL_PANEL,
+    ESM2_FP32_GUARD_PREFIXES,
     compute_contact_top_l_jaccard,
 )
 
@@ -393,7 +394,7 @@ def test_esm2_preset_missing_transformers_raises_clean_import_error(
     assert 'pip install "sciml-precision-audit[hf]"' in captured.err
 
 
-def test_contact_top_l_jaccard_and_esm2_report_formatting() -> None:
+def test_contact_top_l_jaccard_and_esm2_report_formatting(monkeypatch: pytest.MonkeyPatch) -> None:
     gen = torch.Generator().manual_seed(0)
     ref_mat = torch.rand((60, 60), generator=gen)
     ref_mat = 0.5 * (ref_mat + ref_mat.T)
@@ -440,6 +441,16 @@ def test_contact_top_l_jaccard_and_esm2_report_formatting() -> None:
     assert "drops from 1.0000 to 0.1800" in report_text
     assert "raises Ubiquitin long-range Top-L contact Jaccard from 0.2200 to 0.8500" in report_text
     assert "(2-protein mean: 0.4600 -> 0.8900)" in report_text
+    assert f"Guard prefixes: {list(ESM2_FP32_GUARD_PREFIXES)!r}" in report_text
+    assert f"keeping {list(ESM2_FP32_GUARD_PREFIXES)!r} in fp32" in report_text
+    monkeypatch.setattr(
+        "sciml_precision_audit.presets.ESM2_FP32_GUARD_PREFIXES",
+        ("custom_head",),
+    )
+    patched = format_esm2_preset_report(dummy)
+    assert "Guard prefixes: ['custom_head']" in patched
+    assert "keeping ['custom_head'] in fp32" in patched
+    assert "['lm_head', 'esm.contact_head']" not in patched
 
 
 def _make_demo_result(

@@ -21,6 +21,8 @@ from .guard import (
 from .invariants import RankingFidelityReport, ranking_fidelity_audit
 
 ESM2_8M_MODEL_ID = "facebook/esm2_t6_8M_UR50D"
+# Kept in fp32 by run_esm2_8m_preset and printed by format_esm2_preset_report.
+ESM2_FP32_GUARD_PREFIXES: Tuple[str, ...] = ("lm_head", "esm.contact_head")
 AVAILABLE_PRESETS = ("esm2-8m",)
 
 
@@ -253,7 +255,7 @@ def run_esm2_8m_preset(
     - ``fp32`` baseline
     - ``int8_dynamic`` (or ``int8_weight_only`` when ``mode="weight_only"``)
     - ``only contact_head`` (only ``esm.contact_head.regression`` quantized)
-    - ``selective_fp32_guard`` keeping ``lm_head`` and ``esm.contact_head`` in fp32
+    - ``selective_fp32_guard`` keeping ``ESM2_FP32_GUARD_PREFIXES`` in fp32
     """
     validate_quantization_mode(mode)
     AutoTokenizer, EsmForMaskedLM = _import_transformers()
@@ -284,7 +286,7 @@ def run_esm2_8m_preset(
     model_guarded = (
         selective_fp32_guard(
             base_model,
-            keep_fp32_prefixes=["lm_head", "esm.contact_head"],
+            keep_fp32_prefixes=ESM2_FP32_GUARD_PREFIXES,
             mode=mode,
         )
         .to(device=device)
@@ -371,6 +373,7 @@ def _find_full_int8_regime(result: Esm2PresetResult) -> Esm2RegimeMetrics | None
 def format_esm2_preset_report(result: Esm2PresetResult) -> str:
     """Format an Esm2PresetResult into an aligned plain-text audit table."""
     lines: List[str] = []
+    guard_prefixes = list(ESM2_FP32_GUARD_PREFIXES)
     lines.append(f"sciml-precision-audit preset: esm2-8m ({result.model_id})")
     ubiquitin, insulin = ESM2_CANONICAL_PANEL
     lines.append(
@@ -382,7 +385,7 @@ def format_esm2_preset_report(result: Esm2PresetResult) -> str:
     )
     lines.append(
         f"Device: {result.device} | Quantization mode: {result.mode} | "
-        f"Guard prefixes: ['lm_head', 'esm.contact_head']"
+        f"Guard prefixes: {guard_prefixes!r}"
     )
     lines.append("")
     lines.append(
@@ -467,7 +470,7 @@ def format_esm2_preset_report(result: Esm2PresetResult) -> str:
                 f"{ubi_all:.4f} to {ubi_guard:.4f}"
             )
         lines.append(
-            f"Selective fp32 guard: keeping ['lm_head', 'esm.contact_head'] in fp32 keeps "
+            f"Selective fp32 guard: keeping {guard_prefixes!r} in fp32 keeps "
             f"{guarded.quantized_linear_layers}/{guarded.total_linear_layers} "
             f"{guarded_layer_noun} quantized and {guard_jacc_clause} "
             f"({result.n_proteins}-protein mean: "
@@ -482,6 +485,7 @@ __all__ = [
     "AVAILABLE_PRESETS",
     "ESM2_8M_MODEL_ID",
     "ESM2_CANONICAL_PANEL",
+    "ESM2_FP32_GUARD_PREFIXES",
     "Esm2PresetResult",
     "Esm2RegimeMetrics",
     "ProteinSpec",
