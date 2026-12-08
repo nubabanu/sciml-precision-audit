@@ -115,6 +115,13 @@ twine check dist/*
 twine upload dist/*
 ```
 
+## Related Work
+
+- [AeroTransformer precision audit write-up](https://zuhalsicimkaradavut.com/blog/aerotransformer-precision-audit/) (6 linear layers behind 40x drag-ranking loss under int8 quantization)
+- [`esm2-precision-audit`](https://github.com/zuhalsicim/esm2-precision-audit): protein language model contact-head audit on ESM-2 (Zenodo DOI [10.5281/zenodo.24952003](https://doi.org/10.5281/zenodo.24952003))
+- [`cooling-surrogate`](https://github.com/zuhalsicim/cooling-surrogate): verified finite-volume thermal solver and physics release gate
+- [`sim-tools-mcp`](https://github.com/zuhalsicim/sim-tools-mcp): physics-gated MCP server wrapping the solver and surrogate
+
 ## Citation
 
 Metadata is provided in [CITATION.cff](CITATION.cff) (ORCID: `0009-0008-0228-3282`).
