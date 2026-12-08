@@ -60,3 +60,18 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+extend-exclude = [".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "ARG", "BLE"]
+
+[tool.vulture]
+paths = ["src/sciml_precision_audit", "tests"]
+exclude = [".venv"]
+min_confidence = 60
+# nn.Module hooks. PyTorch calls them; this package does not name them.
+ignore_names = ["forward", "extra_repr"]

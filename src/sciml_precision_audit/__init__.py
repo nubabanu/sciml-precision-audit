@@ -2,8 +2,8 @@
 
 from .attribution import LayerGroupAuditEntry, layer_group_quantization_audit
 from .guard import (
-    QuantizedLinear,
     VALID_QUANTIZATION_MODES,
+    QuantizedLinear,
     quantize_linear_module,
     selective_fp32_guard,
 )
