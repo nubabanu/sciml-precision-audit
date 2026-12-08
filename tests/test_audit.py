@@ -33,7 +33,7 @@ from sciml_precision_audit.cli import (
     format_demo_report,
     main,
 )
-from sciml_precision_audit.invariants import SweepMonotonicityReport
+from sciml_precision_audit.invariants import SweepMonotonicityReport, _to_float_list
 from sciml_precision_audit.presets import (
     ESM2_8M_MODEL_ID,
     ESM2_CANONICAL_PANEL,
@@ -514,3 +514,8 @@ def test_format_esm2_preset_report_directions_regime_lookup_pluralization_and_n_
     assert "Top-L contact Jaccard is 0.4200." in report_missing
     assert "drops" not in report_missing
     assert "Selective fp32 guard:" not in report_missing
+
+
+def test_a_rank2_tensor_is_not_flattened_into_the_audit():
+    with pytest.raises(ValueError, match="1D"):
+        _to_float_list(torch.tensor([[1.0, 2.0], [3.0, 4.0]]), "scores")
